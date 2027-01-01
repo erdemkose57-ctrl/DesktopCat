@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
+    <title>Desktop Spider</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main id="overlay" aria-label="Desktop spider">
+      <section class="pet-stage" id="pet-stage">
+        <button class="spider" id="spider" aria-label="Say something">
+          <span class="spider__legs spider__legs--back"></span>
+          <span class="spider__legs spider__legs--front"></span>
+          <svg class="spider__body" viewBox="0 0 72 72" aria-hidden="true">
+            <path class="silk" d="M36 2v17"/>
+            <path class="leg-line" d="m29 32-9-10-9 1m32 9 9-10 9 1M27 38l-12-2-7 8m37-6 12-2 7 8M29 44 20 53l-1 9m26-18 9 9 1 9"/>
+            <ellipse class="spider-body" cx="36" cy="40" rx="12" ry="14"/>
+            <circle class="spider-head" cx="36" cy="26" r="10"/>
+            <circle class="eye" cx="32.5" cy="25" r="1.9"/>
+            <circle class="eye" cx="39.5" cy="25" r="1.9"/>
+            <path class="smile" d="M33 30q3 3 6 0"/>
+            <circle class="blush" cx="28.5" cy="29" r="2"/>
+            <circle class="blush" cx="43.5" cy="29" r="2"/>
+          </svg>
+        </button>
+        <div class="speech" id="speech">
+          <div class="speech__eyebrow"><span class="live-dot"></span><span id="app-label">JUST HANGING OUT</span><button class="icon-button" id="settings-toggle" aria-label="Open settings" title="Spider settings">•••</button></div>
+          <p class="speech__message" id="message">Hi, I'm Midge. I live on the edge.</p>
+          <div class="speech__footer"><span id="usage-label">Watching over your desktop</span><span class="speech__face">♡</span></div>
+        </div>
+      </section>
+      <section class="settings" id="settings" aria-label="Spider settings" hidden>
+        <div class="settings__top"><div><span class="settings__kicker">A LITTLE HOUSEKEEPING</span><h1>Spider settings</h1></div><button class="close-button" id="settings-close" aria-label="Close settings">×</button></div>
+        <p class="settings__intro">Midge checks which app is in front. Window titles and web addresses are never used or saved.</p>
+        <label class="setting-row" for="browser-limit"><span><strong>Browser time</strong><small>Time before Midge gets a little grumpy</small></span><span class="setting-value"><output id="browser-value">60 min</output><input id="browser-limit" type="range" min="15" max="180" step="15" value="60"></span></label>
+        <label class="setting-row" for="code-limit"><span><strong>Code time</strong><small>Time before Midge gets a little sleepy</small></span><span class="setting-value"><output id="code-value">45 min</output><input id="code-limit" type="range" min="15" max="180" step="15" value="45"></span></label>
+        <div class="privacy-note"><span class="privacy-icon">✳</span><span><strong>Your time stays yours.</strong><br>Only app names and usage totals stay on this computer.</span></div>
+        <button class="hide-button" id="hide-spider">Let Midge nap · hide spider</button>
+        <p class="settings__hint" id="detection-hint" hidden>App detection isn't available on this desktop session. The spider still works; app-specific reactions are paused.</p>
+      </section>
+    </main>
+    <script type="module" src="renderer.js"></script>
+  </body>
+</html>

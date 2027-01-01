@@ -1,0 +1,25 @@
+{
+  "name": "desktop-spider",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A transparent desktop spider that reacts to the apps you use.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer.js && node --check src/app-context.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "get-windows": "^10.0.0"
+  },
+  "devDependencies": {
+    "electron": "^45.8.3"
+  },
+  "overrides": {
+    "tar": "^8.2.4"
+  },
+  "allowScripts": {
+    "get-windows@10.0.0": true
+  }
+}
