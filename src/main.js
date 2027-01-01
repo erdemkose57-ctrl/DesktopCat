@@ -1,8 +1,9 @@
 import { app, BrowserWindow, ipcMain, nativeImage, screen, Tray, Menu } from 'electron';
-import { activeWindow } from 'get-windows';
 import { getAppInfo } from './app-context.js';
+import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -17,10 +18,60 @@ let overlay;
 let tray;
 let usage = defaultUsage();
 let activeApp = null;
+let windowsAppName = null;
+let windowsMonitor;
+let isQuitting = false;
 const isWayland = process.platform === 'linux' &&
   (process.env.XDG_SESSION_TYPE === 'wayland' || Boolean(process.env.WAYLAND_DISPLAY && !process.env.DISPLAY));
-let lastPollError = isWayland ? 'Foreground-app detection is unavailable in Wayland sessions.' : '';
+let lastPollError = isWayland
+  ? 'Foreground-app detection is unavailable in Wayland sessions.'
+  : process.platform === 'win32'
+    ? 'Waiting for Windows app detection.'
+    : '';
 let pollInFlight = false;
+
+function startWindowsMonitor() {
+  const monitorScript = [
+    '$native = \'using System; using System.Runtime.InteropServices; public static class SpiderWindow { [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr handle, out uint processId); }\';',
+    'Add-Type -TypeDefinition $native;',
+    'while ($true) {',
+    '  try { $processId = 0; [void][SpiderWindow]::GetWindowThreadProcessId([SpiderWindow]::GetForegroundWindow(), [ref]$processId); if ($processId -gt 0) { [Console]::Out.WriteLine((Get-Process -Id $processId -ErrorAction Stop).ProcessName) } else { [Console]::Out.WriteLine("") } }',
+    '  catch { [Console]::Out.WriteLine("") }',
+    '  Start-Sleep -Milliseconds 950',
+    '}'
+  ].join(' ');
+
+  windowsMonitor = spawn('powershell.exe', [
+    '-NoLogo',
+    '-NoProfile',
+    '-NonInteractive',
+    '-Command',
+    monitorScript
+  ], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+
+  createInterface({ input: windowsMonitor.stdout }).on('line', (name) => {
+    windowsAppName = name.trim() || null;
+    lastPollError = '';
+  });
+
+  windowsMonitor.stderr.on('data', (chunk) => {
+    console.warn(`Windows app detection: ${chunk.toString().trim()}`);
+  });
+
+  windowsMonitor.on('error', (error) => {
+    lastPollError = `Windows app detection is unavailable: ${error.message}`;
+    console.warn(lastPollError);
+    sendSnapshot();
+  });
+
+  windowsMonitor.on('exit', (code) => {
+    if (isQuitting) return;
+    windowsAppName = null;
+    lastPollError = `Windows app detection stopped${code === null ? '.' : ` (exit code ${code}).`}`;
+    console.warn(lastPollError);
+    sendSnapshot();
+  });
+}
 
 function readUsage() {
   if (!existsSync(usageFile)) return defaultUsage();
@@ -54,10 +105,16 @@ async function pollActiveApp() {
   }
   pollInFlight = true;
   try {
-    const { owner } = (await activeWindow({
-      accessibilityPermission: false,
-      screenRecordingPermission: false
-    })) ?? {};
+    let owner;
+    if (process.platform === 'win32') {
+      owner = windowsAppName ? { name: windowsAppName } : null;
+    } else {
+      const { activeWindow } = await import('get-windows');
+      ({ owner } = (await activeWindow({
+        accessibilityPermission: false,
+        screenRecordingPermission: false
+      })) ?? {});
+    }
     const nextApp = getAppInfo(owner);
     if (nextApp) {
       usage.secondsByApp[nextApp.id] = (usage.secondsByApp[nextApp.id] ?? 0) + 1;
@@ -151,6 +208,7 @@ app.whenReady().then(() => {
   usage = readUsage();
   createOverlay();
   createTray();
+  if (process.platform === 'win32') startWindowsMonitor();
   pollActiveApp();
   setInterval(() => {
     void pollActiveApp();
@@ -158,4 +216,8 @@ app.whenReady().then(() => {
   setInterval(saveUsage, 10000);
 });
 
-app.on('before-quit', saveUsage);
+app.on('before-quit', () => {
+  isQuitting = true;
+  windowsMonitor?.kill();
+  saveUsage();
+});

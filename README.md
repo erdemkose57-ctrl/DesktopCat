@@ -17,7 +17,7 @@ The spider appears as a floating overlay and in the system tray. Use the tray me
 
 Midge notices the foreground app name and counts time spent in browsers, VS Code, and other apps. Browser time over 60 minutes gets a gentle nudge; VS Code time over 45 minutes gets a sleepy message. Change either limit in the spider's settings. The timer resets daily.
 
-Only app names and per-app time totals are stored locally in the operating system's app-data folder. Window titles and URLs are not used or saved; keystrokes and screenshots are never accessed. On macOS the app disables optional accessibility and screen-recording permission checks; on Linux, active-window detection may be unavailable in Wayland sessions.
+Only app names and per-app time totals are stored locally in the operating system's app-data folder. Window titles and URLs are not used or saved; keystrokes and screenshots are never accessed. On Windows, app detection uses a small built-in PowerShell monitor, so no native module compilation is needed. On macOS the app disables optional accessibility and screen-recording permission checks; on Linux, active-window detection may be unavailable in Wayland sessions.
 
 ## Platform notes
 
