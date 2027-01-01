@@ -4,8 +4,11 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
+const execFileAsync = promisify(execFile);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const usageFile = path.join(app.getPath('userData'), 'app-usage.json');
 const dayKey = () => {
@@ -73,6 +76,50 @@ function startWindowsMonitor() {
   });
 }
 
+async function getNativeActiveOwner() {
+  if (process.platform === 'win32') {
+    return windowsAppName ? { name: windowsAppName } : null;
+  }
+
+  if (process.platform === 'darwin') {
+    try {
+      const { stdout } = await execFileAsync('osascript', [
+        '-e',
+        'tell application "System Events" to get name of first application process whose frontmost is true'
+      ]);
+      const name = stdout.trim();
+      return name ? { name } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  if (process.platform === 'linux') {
+    try {
+      const { stdout: activeOutput } = await execFileAsync('xprop', [
+        '-root',
+        '_NET_ACTIVE_WINDOW'
+      ]);
+      const match = activeOutput.match(/0x[0-9a-f]+/i);
+      if (!match) return null;
+
+      const { stdout: details } = await execFileAsync('xprop', [
+        '-id',
+        match[0],
+        'WM_CLASS',
+        '_NET_WM_NAME'
+      ]);
+      const classMatch = details.match(/WM_CLASS\(STRING\)\s*=\s*"([^"]*)"/);
+      const name = classMatch?.[1]?.trim();
+      return name ? { name } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
+
 function readUsage() {
   if (!existsSync(usageFile)) return defaultUsage();
 
@@ -105,16 +152,7 @@ async function pollActiveApp() {
   }
   pollInFlight = true;
   try {
-    let owner;
-    if (process.platform === 'win32') {
-      owner = windowsAppName ? { name: windowsAppName } : null;
-    } else {
-      const { activeWindow } = await import('get-windows');
-      ({ owner } = (await activeWindow({
-        accessibilityPermission: false,
-        screenRecordingPermission: false
-      })) ?? {});
-    }
+    const owner = await getNativeActiveOwner();
     const nextApp = getAppInfo(owner);
     if (nextApp) {
       usage.secondsByApp[nextApp.id] = (usage.secondsByApp[nextApp.id] ?? 0) + 1;
